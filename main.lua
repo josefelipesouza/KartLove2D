@@ -1,19 +1,13 @@
 require "shader"
+require "ClassPlayer"
+
+local GridLargada = require "Tracks.pista1_grid"
+
+local gr = love.graphics
 local pista
 local mode7Shader
-local canvas
-gr = love.graphics
+local player
 
-
--- Agora o carro é a referência principal
-local kart = {
-    x = 0.5,
-    y = 0.85,
-    angulo = 0,
-    vel = 0
-}
-
--- A câmera apenas segue o kart por trás
 local cam = {
     x = 0.5,
     y = 0.85,
@@ -21,57 +15,68 @@ local cam = {
     horizonte = 0.35,
     escala = 0.10,
     fov = 1.0,
-    distAtras = 0.08 -- distância da câmera atrás do kart (ajuste entre 0.05 e 0.15)
+    distAtras = 0.08
 }
 
-fonteTeste = gr.newFont("Fon/DS-DIGIT.TTF", 50)
 
+
+local gridLargada
+local vagasDisponiveis = { 1, 2, 3, 4, 5, 6, 7, 8 }
+
+local fonteTeste = gr.newFont("Fon/DS-DIGIT.TTF", 50)
 
 function love.load()
-    local w, h = love.graphics.getDimensions()
-    pista = love.graphics.newImage("Tracks/pista1TR.png")
-    pista:setFilter("nearest", "nearest") -- visual pixelado estilo SNES/GBA
+    pista = gr.newImage("Tracks/pista-criativa-1.png")
+    pista:setFilter("nearest", "nearest")
 
-    mode7Shader = love.graphics.newShader(Shader)
-    -- Canvas do tamanho da tela serve como "quadro" onde o shader vai desenhar
-    canvas = love.graphics.newCanvas(love.graphics.getDimensions())
+    mode7Shader = gr.newShader(Shader)
+
+    gridLargada = GridLargada.criarControle(GridLargada.Pista1.vagas)
+
+    -- 1. Escolha manual da vaga do player (ex.: 1 = posição do P)
+    local slotPlayer = 1
+    local vagaPlayer = gridLargada:pegar(slotPlayer)
+
+    local spriteKart = gr.newImage("SpritsCars/zeca.png")
+    player = ClassPlayer:new({
+        CoordX = vagaPlayer.x,
+        CoordY = vagaPlayer.y,
+        Angulo = vagaPlayer.angulo,
+        SizeX = 0.04,
+        SizeY = 0.04,
+        Sprite = spriteKart,
+        MaxSpeed = 0.11,
+        Acceleration = 0.15,
+        Deceleration = 0.18,
+        TurnSpeed = 1.12
+    })
+
+    -- Sincroniza câmera logo no frame 1 para não começar "fora" da reta
+    cam.angulo = player.Angulo
+    player:AtualizarCamera(cam, 1 / 60)
+
+    -- 2. Escolha explícita das vagas dos bots (ex.: lista de slots desejados)
+    local slotsBots = { 2, 3, 4, 5, 6, 7, 8 }
+    bots = {}
+
+    --[[ implementação de exemplo para criar bots com base nas vagas disponíveis- feat
+    for _, slot in ipairs(slotsBots) do
+        local vagaBot = gridLargada:pegar(slot)
+        local bot = ClassBot:new({ -- ou ClassActor enquanto não finaliza ClassBot
+            CoordX = vagaBot.x,
+            CoordY = vagaBot.y,
+            Angulo = vagaBot.angulo,
+            SlotLargada = slot
+        })
+        table.insert(bots, bot)
+    end
+    ]]
+
 end
 
 function love.update(dt)
-    local velRot = 2.0
-    local aceleracao = 0.10
-    local velMax = 0.11
-    local atrito = 0.18
-
-    -- Girar o kart
-    if love.keyboard.isDown("left")  then kart.angulo = kart.angulo - velRot * dt end
-    if love.keyboard.isDown("right") then kart.angulo = kart.angulo + velRot * dt end
-
-    -- Acelerar / desacelerar com inércia simples
-    if love.keyboard.isDown("up") then
-        kart.vel = math.min(kart.vel + aceleracao * dt, velMax)
-    elseif love.keyboard.isDown("down") then
-        kart.vel = math.max(kart.vel - aceleracao * dt, -velMax * 0.5)
-    else
-        -- Desaceleração natural
-        if kart.vel > 0 then
-            kart.vel = math.max(0, kart.vel - atrito * dt)
-        elseif kart.vel < 0 then
-            kart.vel = math.min(0, kart.vel + atrito * dt)
-        end
-    end
-
-    -- Move o kart na direção que ele aponta
-    kart.x = kart.x + math.sin(kart.angulo) * kart.vel * dt
-    kart.y = kart.y - math.cos(kart.angulo) * kart.vel * dt
-
-    -- Posiciona a câmera sempre ATRÁS do kart
-    cam.x = kart.x - math.sin(kart.angulo) * cam.distAtras
-    cam.y = kart.y + math.cos(kart.angulo) * cam.distAtras
-
-    -- Acompanha o ângulo do kart suavemente (efeito elástico estilo Mario Kart)
-    local suavidade = 6.0 * dt
-    cam.angulo = cam.angulo + (kart.angulo - cam.angulo) * math.min(suavidade, 1)
+    player:Update(dt)
+    player:AtualizarCamera(cam, dt)
 end
 
 function love.keypressed(key)
@@ -81,35 +86,28 @@ function love.keypressed(key)
 end
 
 function love.draw()
-    -- Fundo do céu (parte acima do horizonte)
-    love.graphics.clear(0.95, 0.9, 0.5)
+    gr.clear(0.95, 0.9, 0.5)
 
-    -- Envia os valores atuais para o shader
     mode7Shader:send("camPos", { cam.x, cam.y })
     mode7Shader:send("camAngulo", cam.angulo)
     mode7Shader:send("horizonte", cam.horizonte)
     mode7Shader:send("escala", cam.escala)
     mode7Shader:send("fov", cam.fov)
 
-    -- Desenha a pista passando pelo shader
-    love.graphics.setShader(mode7Shader)
-    love.graphics.draw(pista, 0, 0, 0,
-        love.graphics.getWidth() / pista:getWidth(),
-        love.graphics.getHeight() / pista:getHeight()
-    )
-    love.graphics.setShader()
-    
+    gr.setShader(mode7Shader)
+    gr.draw(pista, 0, 0, 0,gr.getWidth() / pista:getWidth(),gr.getHeight() / pista:getHeight())
+    gr.setShader()
+
+
+    -- Sprite do kart centralizado na base da tela (se houver)
+    player:DrawHUD(gr.getWidth() * 0.5, gr.getHeight() * 0.92)
+
     gr.setColor(1, 1, 1)
     gr.setFont(fonteTeste)
+    gr.print("X: " .. player.CoordX, 20, 20)
+    gr.print("Y: " .. player.CoordY, 20, 80)
+    gr.print("ANGULO: " .. player.Angulo, 20, 140)
+    gr.print("CAM ANG: " .. cam.angulo, 20, 200)
+    gr.print("VEL: " .. player.Vel, 20, 260)
 
-    local y = 20
-
-    for atributo, valor in pairs(cam) do
-
-        gr.print(atributo .. ": " .. valor, 20, y)
-
-        y = y + 60
-
-    end
-    
 end
