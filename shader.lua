@@ -4,6 +4,7 @@
     extern float horizonte;  // onde começa o chão (0..1)
     extern float escala;     // altura da câmara (ex: 0.08 - 0.18)
     extern float fov;        // abertura lateral (ex: 0.8 - 1.6)
+    extern Image fundoFora;  // textura de areia para áreas fora da pista
 
     vec4 effect(vec4 color, Image tex, vec2 tc, vec2 sc) {
         if (tc.y < horizonte) {
@@ -13,7 +14,6 @@
         float dy = max(tc.y - horizonte, 0.0001);
         float z = escala / dy;
 
-        // Controla o "achatamento" lateral sem estragar a profundidade
         float xLocal = (tc.x - 0.5) * z * fov;
         float yLocal = -z;
 
@@ -27,7 +27,8 @@
         vec2 uv = camPos + rot;
 
         if (uv.x < 0.0 || uv.x > 1.0 || uv.y < 0.0 || uv.y > 1.0) {
-            return vec4(0.20, 0.40, 0.10, 1.0);
+            vec2 uvAreia = fract(uv * 16.0);
+            return Texel(fundoFora, uvAreia) * color;
         }
 
         return Texel(tex, uv) * color;

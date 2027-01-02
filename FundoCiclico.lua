@@ -1,3 +1,44 @@
+local function removerFundoPreto(imageData, limite)
+    limite = limite or 0.04 -- tolerância para preto puro / compressão (escala 0..1)
+    local w, h = imageData:getWidth(), imageData:getHeight()
+    local visitados = {}
+    local fila = {}
+    local inicio, fim = 1, 0
+
+    local function ehPreto(x, y)
+        local r, g, b, a = imageData:getPixel(x, y)
+        return a > 0 and r <= limite and g <= limite and b <= limite
+    end
+
+    local function empilhar(x, y)
+        local idx = y * w + x
+        if not visitados[idx] and ehPreto(x, y) then
+            visitados[idx] = true
+            fim = fim + 1
+            fila[fim] = idx
+        end
+    end
+
+    -- Inicia a limpeza apenas pela borda superior (onde fica o céu preto)
+    for x = 0, w - 1 do
+        empilhar(x, 0)
+    end
+
+    while inicio <= fim do
+        local idx = fila[inicio]
+        inicio = inicio + 1
+        local y = math.floor(idx / w)
+        local x = idx % w
+
+        local r, g, b = imageData:getPixel(x, y)
+        imageData:setPixel(x, y, r, g, b, 0)
+
+        if x > 0     then empilhar(x - 1, y) end
+        if x < w - 1 then empilhar(x + 1, y) end
+        if y > 0     then empilhar(x, y - 1) end
+        if y < h - 1 then empilhar(x, y + 1) end
+    end
+end
 -- Cria uma tabela que cuncionará como a classe FundoCiclico
 local FundoCiclico = {}
 
@@ -22,7 +63,9 @@ function FundoCiclico.new(ListaCaminhoImagens, AlturaFaixaCeu, ProporcaoMistura)
     -- Percorre cada caminho de arquivo recebido na lista
     for indice, CaminhoArquivo in ipairs(ListaCaminhoImagens) do
         --Carrega a imagem do dico para a memória de video
-        local ImagemFundo = gr.newImage(CaminhoArquivo)
+        local imgData = love.image.newImageData(CaminhoArquivo)
+        removerFundoPreto(imgData, 0.04)
+        local ImagemFundo = gr.newImage(imgData)
         --Aplica filtro pixelado  ("nearest") para que a imagem não fique borrada ao ser redimensionada
         ImagemFundo:setFilter("nearest", "nearest")
         --Guarda a imagem carregada na tabela de fundos da instancia
@@ -60,7 +103,7 @@ function FundoCiclico:_MontarPanorama()
     --Redireciona todos os próximos comandos de desenho para dentro do nosso canvas panorâmico
     gr.setCanvas(self.CanvasPanorama)
     -- limpa o canvas pintando tudo de preto sólido antes de começar
-    gr.clear(0, 0, 0, 1)
+    gr.clear(0, 0, 0, 0)
 
     local PosicaoInicialX = 0
     --Percorre cada uma das imagens para posicioná-las cada uma ao seu respectivo quadrante

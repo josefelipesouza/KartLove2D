@@ -10,6 +10,7 @@ function ClassPlayer:new(opts, instance)
     setmetatable(obj, self)
 
     -- Spritesheet 3x4: linha 1 = quadros 1..4 (virada)
+    obj.UltimoTurnDir = 0 -- -1 = esquerda, 1 = direita(não usado será usado para refinar animação mais á frente no projeto)
     obj.Anim = opts.Anim or animsprite.new("SpritsCars/zeca.png", 3, 4, 12, 0.10, true)
     obj.TurnFrame = 1.0      -- 1 = reto, até 4 = esterço máximo
     obj.TurnDir = 0          -- -1 esquerda, 0 reto, 1 direita
@@ -59,7 +60,7 @@ function ClassPlayer:HandleInput(dt)
 end
 
 function ClassPlayer:AtualizarAnimacao(dt)
-    local velAnim = 10.0 -- velocidade da transição entre 1, 2, 3 e 4
+    local velAnim = 7.0 -- velocidade da transição entre 1, 2, 3 e 4
     if self.TurnDir ~= 0 then
         self.TurnFrame = math.min(4.0, self.TurnFrame + velAnim * dt)
     else
