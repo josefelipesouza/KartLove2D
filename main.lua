@@ -1,12 +1,14 @@
 require "shader"
 require "ClassPlayer"
-
+local FundoCiclico = require "FundoCiclico"
 local GridLargada = require "Tracks.pista1_grid"
 
 local gr = love.graphics
 local pista
 local mode7Shader
 local player
+
+local fundoRio
 
 local cam = {
     x = 0.5,
@@ -18,20 +20,25 @@ local cam = {
     distAtras = 0.08
 }
 
-
-
 local gridLargada
 local vagasDisponiveis = { 1, 2, 3, 4, 5, 6, 7, 8 }
 
 local fonteTeste = gr.newFont("Fon/DS-DIGIT.TTF", 50)
 
 function love.load()
-    pista = gr.newImage("Tracks/pista-criativa-1.png")
+    pista = gr.newImage("Tracks/pista-criativa-6.png")
     pista:setFilter("nearest", "nearest")
 
     mode7Shader = gr.newShader(Shader)
 
     gridLargada = GridLargada.criarControle(GridLargada.Pista1.vagas)
+
+    fundoRio = FundoCiclico.new({
+        "Tracks/FundoPista6/fundo-pista-6-1.png", -- topo / borda 1
+        "Tracks/FundoPista6/fundo-pista-6-2.png", -- esquerda / borda 2
+        "Tracks/FundoPista6/fundo-pista-6-3.png", -- baixo / borda 3
+        "Tracks/FundoPista6/fundo-pista-6-4.png", -- direita / borda 4
+    }, 240, 0.01)
 
     -- 1. Escolha manual da vaga do player (ex.: 1 = posição do P)
     local slotPlayer = 1
@@ -71,7 +78,6 @@ function love.load()
         table.insert(bots, bot)
     end
     ]]
-
 end
 
 function love.update(dt)
@@ -86,7 +92,13 @@ function love.keypressed(key)
 end
 
 function love.draw()
+    local telaW, telaH = gr.getWidth(), gr.getHeight()
+    local horizontePx = telaH * cam.horizonte
+
     gr.clear(0.95, 0.9, 0.5)
+
+    -- 1. Céu / horizonte girando com cam.angulo
+    fundoRio:draw(cam.angulo, telaW, horizontePx)
 
     mode7Shader:send("camPos", { cam.x, cam.y })
     mode7Shader:send("camAngulo", cam.angulo)
@@ -95,13 +107,13 @@ function love.draw()
     mode7Shader:send("fov", cam.fov)
 
     gr.setShader(mode7Shader)
-    gr.draw(pista, 0, 0, 0,gr.getWidth() / pista:getWidth(),gr.getHeight() / pista:getHeight())
+    gr.draw(pista, 0, 0, 0, gr.getWidth() / pista:getWidth(), gr.getHeight() / pista:getHeight())
     gr.setShader()
-
 
     -- Sprite do kart centralizado na base da tela (se houver)
     player:DrawHUD(gr.getWidth() * 0.5, gr.getHeight() * 0.92)
 
+--[[
     gr.setColor(1, 1, 1)
     gr.setFont(fonteTeste)
     gr.print("X: " .. player.CoordX, 20, 20)
@@ -109,5 +121,6 @@ function love.draw()
     gr.print("ANGULO: " .. player.Angulo, 20, 140)
     gr.print("CAM ANG: " .. cam.angulo, 20, 200)
     gr.print("VEL: " .. player.Vel, 20, 260)
-
+    ]]
+    
 end
